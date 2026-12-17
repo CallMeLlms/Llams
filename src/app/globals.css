@@ -8,6 +8,7 @@
   --color-border: var(--border);
   --color-ring: var(--ring);
   --font-sans: var(--font-pixelta);
+  --font-body: var(--font-roboto);
 
   --text-display: var(--fs-display);
 
@@ -62,6 +63,13 @@
   --z-overlay: 10;
   --z-loader: 50;
   --z-modal: 100;
+  --z-transition: 200;
+
+  /* page transition overlay color; any CSS color works */
+  --transition-color: var(--foreground);
+  /* --transition-color: oklch(0.62 0.21 29); */
+  /* --transition-color: oklch(0.55 0.2 264); */
+  /* --transition-color: #0a0a0a; */
 }
 
 .dark {
