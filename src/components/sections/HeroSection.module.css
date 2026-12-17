@@ -1,0 +1,6 @@
+.title {
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-tight);
+  color: var(--foreground);
+}
