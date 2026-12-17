@@ -1,3 +1,10 @@
+import {
+  compileProgram,
+  resolveCssColor,
+  setupFullscreenTriangle,
+  watchContext,
+} from "@/lib/webgl";
+
 export type DitherOrigin = { x: number; y: number };
 
 export type DitherRenderer = {
@@ -70,42 +77,11 @@ export function createDitherRenderer(canvas: HTMLCanvasElement): DitherRenderer 
   let height = 1;
   const lastOrigin: DitherOrigin = { x: 0.5, y: 0.5 };
   const color = [0, 0, 0];
-  let probe: CanvasRenderingContext2D | null = null;
-
-  const compile = (type: number, src: string) => {
-    const shader = gl.createShader(type);
-    if (!shader) return null;
-    gl.shaderSource(shader, src);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      gl.deleteShader(shader);
-      return null;
-    }
-    return shader;
-  };
 
   const applyColor = () => gl.uniform3f(uColor, color[0], color[1], color[2]);
 
-  // --transition-color can be any CSS color; a 1x1 2D canvas converts it to sRGB bytes
   const refreshColor = () => {
-    if (!probe) {
-      const c = document.createElement("canvas");
-      c.width = c.height = 1;
-      probe = c.getContext("2d", { willReadFrequently: true });
-    }
-    const raw = getComputedStyle(document.documentElement)
-      .getPropertyValue("--transition-color")
-      .trim();
-    if (!probe || !raw) return;
-    probe.clearRect(0, 0, 1, 1);
-    probe.fillStyle = "#000"; // an invalid value leaves this in place
-    probe.fillStyle = raw;
-    probe.fillRect(0, 0, 1, 1);
-    const data = probe.getImageData(0, 0, 1, 1).data;
-    color[0] = data[0] / 255;
-    color[1] = data[1] / 255;
-    color[2] = data[2] / 255;
-    applyColor();
+    if (resolveCssColor("--transition-color", color)) applyColor();
   };
 
   const draw = () => {
@@ -123,16 +99,8 @@ export function createDitherRenderer(canvas: HTMLCanvasElement): DitherRenderer 
   };
 
   const init = () => {
-    const vs = compile(gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl.FRAGMENT_SHADER, FRAG);
-    program = gl.createProgram();
-    if (!vs || !fs || !program) return false;
-    gl.attachShader(program, vs);
-    gl.attachShader(program, fs);
-    gl.linkProgram(program);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+    program = compileProgram(gl, VERT, FRAG);
+    if (!program) return false;
 
     gl.useProgram(program);
     uProgress = gl.getUniformLocation(program, "uProgress");
@@ -140,14 +108,7 @@ export function createDitherRenderer(canvas: HTMLCanvasElement): DitherRenderer 
     uColor = gl.getUniformLocation(program, "uColor");
     uResolution = gl.getUniformLocation(program, "uResolution");
     uTime = gl.getUniformLocation(program, "uTime");
-
-    // one oversized triangle covers the viewport
-    buffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const aPos = gl.getAttribLocation(program, "aPos");
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+    buffer = setupFullscreenTriangle(gl, program);
 
     gl.clearColor(0, 0, 0, 0);
     applyColor();
@@ -167,18 +128,13 @@ export function createDitherRenderer(canvas: HTMLCanvasElement): DitherRenderer 
     draw();
   };
 
-  const onLost = (e: Event) => {
-    e.preventDefault();
-    lost = true;
-  };
   const onRestored = () => {
     lost = !init();
     if (!lost) resize();
   };
 
   if (!init()) return null;
-  canvas.addEventListener("webglcontextlost", onLost);
-  canvas.addEventListener("webglcontextrestored", onRestored);
+  const unwatch = watchContext(canvas, () => (lost = true), onRestored);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   resize();
@@ -195,8 +151,7 @@ export function createDitherRenderer(canvas: HTMLCanvasElement): DitherRenderer 
     resize,
     dispose() {
       observer.disconnect();
-      canvas.removeEventListener("webglcontextlost", onLost);
-      canvas.removeEventListener("webglcontextrestored", onRestored);
+      unwatch();
       if (!lost) {
         gl.deleteProgram(program);
         gl.deleteBuffer(buffer);
