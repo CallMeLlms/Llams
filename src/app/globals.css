@@ -65,8 +65,6 @@
   --z-modal: 100;
   --z-transition: 200;
 
-  /* ASCII hero visual glyph color */
-  --ascii-color: var(--foreground);
 
   /* page transition overlay color; any CSS color works */
   --transition-color: var(--foreground);

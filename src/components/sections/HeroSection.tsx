@@ -1,5 +1,4 @@
 import styles from "./HeroSection.module.css";
-import AsciiDogLazy from "@/components/visuals/ascii/AsciiDogLazy";
 
 export default function HeroSection() {
   return (
@@ -7,7 +6,6 @@ export default function HeroSection() {
       id="intro"
       className="relative flex min-h-screen overflow-hidden px-4 py-8 sm:px-8"
     >
-      <AsciiDogLazy />
     {/* Whole layout will be 50/50 */}
 
 
@@ -18,9 +16,9 @@ export default function HeroSection() {
 
         </div>
         
-        <h1 className={styles.title}>Lorem ipsum dolor sit amet.</h1>
+        <h1 data-pond-avoid className={styles.title}>Lorem ipsum dolor sit amet.</h1>
 
-        <div className="flex w-full justify-between">
+        <div data-pond-avoid className="flex w-full justify-between">
           <p className="font-body text-xl font-semibold">Year</p>
           <p className="font-body text-xl font-semibold">2000</p>
         </div>
