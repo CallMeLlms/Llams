@@ -12,9 +12,14 @@ const NODES = 14;                            // spine samples, snout first, rump
 const NECK = 4;                              // the head and neck yaw about this node
 const MAX_BEND = 0.16;                       // most one joint may bend (radians): enough to curve through a turn, too little to fold
 const SIZES = [1, 0.75, 1.35, 0.9];          // each dog its own size, x the base length
-const PARTS = 7;                             // ear, ear, 4 legs, tail: capsules (x1 y1 x2 y2 r1 r2 flag)
+const PARTS = 8;                             // ear, ear, 4 legs, 2 tail joints: capsules (x1 y1 x2 y2 r1 r2 flag)
 const PROBES = [0, 5, 10];                    // spine nodes tested for dog-on-dog contact
 const GRAVITY = 1400, BOUNCE = 0.55, ROLL_DRAG = 2.4, LIFT = 0.6;  // ball: px/s², restitution, 1/s, screen px per px of height
+const SIDES = [-1, 1, -1, 1];                // legs: front left, front right, back left, back right
+const ROOTS = [0.38, 0.38, 0.8, 0.8];        // where on the body (0 snout .. 1 rump) each leg is rooted
+const TROT = [0, 0.5, 0.5, 0];               // footfall offsets (fraction of a cycle): diagonal pairs together
+const lerp = (a, b, t) => a + (b - a) * t;
+const frac = (x) => x - Math.floor(x);
 const F_BODY = 1, F_EAR = 2, F_LEG = 3, F_TAIL = 4, F_EYE = 5, F_NOSE = 6;
 
 /** Coat = a fur colour, an optional mark colour, and the ears' colour (palette keys). */
@@ -56,17 +61,17 @@ function halfWidth(s) {
  * from it, `ahead` before the snout, `past` beyond the rump (both end in round caps). Writes into
  * `out` and returns whether the point is on the body.
  */
-function classify(s, a, ahead, past, out) {
+function classify(s, a, ahead, past, out, bulge) {
   out.flag = 0;
   out.across = 1;
   if (ahead > 0 || past > 0) {
-    const w = halfWidth(ahead > 0 ? 0 : 1), d = Math.hypot(ahead || past, a);
+    const w = halfWidth(ahead > 0 ? 0 : 1) * bulge, d = Math.hypot(ahead || past, a);
     if (d > w) return false;
     out.across = d / w;
     out.flag = ahead > 0 ? F_NOSE : F_BODY;
     return true;
   }
-  const w = halfWidth(s);
+  const w = halfWidth(s) * bulge;
   if (a > w) return false;
   const across = a / w;
   out.across = across;
@@ -127,6 +132,10 @@ function spawn(pond, species, i) {
     depth: rand(0.75, 1),
     spine: new Float32Array(NODES * 2), arc: new Float32Array(NODES), arcTotal: 1,
     parts: new Float32Array(PARTS * 7),
+    // Locomotion (see gait()): low-passed speed, trot/gallop blend, moving blend, which foreleg leads,
+    // the chest/hip see-saw and its delayed copies, spine stretch, airborne.
+    gs: 0, gal: 0, mv: 0, lead: Math.random() < 0.5 ? 1 : -1, reach: 0, hc: 0, hh: 0, hcl: 0, hhl1: 0, hhl2: 0, es: 0, air: 0,
+    legs: [0, 1, 2, 3].map(() => ({ stance: false, u: 0, px: 0, py: 0, w: 0 })),
   };
   k.marks = makeMarks(k);
   pond.creatures.push(k);
@@ -158,12 +167,21 @@ function setMood(pond, k, name, to = null) {
   k.follow = to;
 }
 
+const cycle = (k) => frac(k.gait / TAU);
+/** Spine stretch at `u` (0 rump .. 1 snout): the extension/gather wave runs from the hips to the chest, lagging a little. */
+const stretch = (k, u) => k.length * 0.06 * k.es * u * Math.sin(TAU * (cycle(k) - 0.12) - 0.6 * u);
+/** How far a point of the body (by s) is raised toward the camera: chest and hips rock out of phase, the head stays out of it. */
+const rise = (k, s) => k.hc * smoothstep(0.12, 0.3, s) * (1 - smoothstep(0.4, 0.6, s)) + k.hh * smoothstep(0.55, 0.85, s);
+
 /** Where the mouth is: the head and neck yaw toward where the dog is looking, ahead of the body. */
 function snout(k, o) {
   const nodes = k.nodes, cx = nodes[NECK * 2], cy = nodes[NECK * 2 + 1], c = Math.cos(k.look), s = Math.sin(k.look);
   const dx = nodes[0] - cx, dy = nodes[1] - cy, a = k.heading + k.look, r = k.length * 0.05;
   o.x = cx + dx * c - dy * s + Math.cos(a) * r;
   o.y = cy + dx * s + dy * c + Math.sin(a) * r;
+  const e = stretch(k, 1);
+  o.x += Math.cos(k.heading) * e;
+  o.y += Math.sin(k.heading) * e;
   return o;
 }
 const mouth = { x: 0, y: 0 };
@@ -343,11 +361,11 @@ function step(pond, k, dt) {
     prevAngle = angle;
   }
 
-  // Legs advance with distance run (one trot cycle per 0.45 body lengths, so small dogs take quicker, shorter steps); the tail wags faster when worked up.
-  k.gait += (TAU * k.speed * dt) / (0.45 * L);
+  // The tail wags faster when worked up; the legs follow the distance run (gait()), so small dogs take quicker, shorter steps.
   k.excite += (EXCITE[k.mood] - k.excite) * Math.min(1, dt * 2);
   k.wag += dt * (3 + 11 * k.excite);
   k.lie += ((k.mood === "rest" && k.speed < 4 ? 1 : 0) - k.lie) * Math.min(1, dt * 2.5);
+  gait(k, dt, cruise);
 
   // Jaws on the ball: close enough, and low enough to snatch.
   if (chasing && ball.z < L * 0.35) {
@@ -355,6 +373,58 @@ function step(pond, k, dt) {
     if (Math.hypot(ball.x - mouth.x, ball.y - mouth.y) < L * 0.16 + 8) grab(pond, k, ball);
   }
 }
+
+/**
+ * Locomotion. Phase advances with distance run, so the feet keep up with the ground. Two gaits,
+ * blended by (low-passed) speed: a trot, and a transverse gallop (trail hind, lead hind, trail fore,
+ * lead fore, a few % of a cycle apart, then a suspension with no paw down). A paw is planted at
+ * touchdown, one reach ahead of its root, and held there in world space until toe-off.
+ * The chest and hips rock out of phase (chest drops as the forepaws land), the spine gathers and
+ * stretches, and the delayed copies of those drive the ears and tail.
+ */
+function gait(k, dt, cruise) {
+  const L = k.length, e = (rate) => Math.min(1, dt * rate);
+  k.gs += (k.speed - k.gs) * e(8);
+  k.mv = smoothstep(4, 30, k.gs) * (1 - k.lie);
+  k.gal += (smoothstep(1.1 * cruise, 1.7 * cruise, k.gs) - k.gal) * e(3);
+  // Off the gallop, the lead foreleg is free to follow a sharp turn (the inside one leads).
+  if (k.gal < 0.15 && Math.abs(k.turn) > 0.8) k.lead = Math.sign(k.turn);
+  const D = L * lerp(0.45, 0.95, k.gal), duty = lerp(0.55, 0.28, k.gal);
+  k.reach = (D * duty) / 2;
+  k.gait += (TAU * k.speed * dt) / D;
+  const cyc = cycle(k);
+
+  let down = 0;
+  for (let j = 0; j < 4; j++) {
+    const side = SIDES[j], hind = j > 1, leg = k.legs[j];
+    const gallop = hind ? (side === k.lead ? 0.05 : 0) : side === k.lead ? 0.47 : 0.42;
+    const p = frac(cyc - lerp(TROT[j], gallop, k.gal));
+    const stance = p < duty;
+    if (stance && !leg.stance) {
+      const o = along(k.nodes, ROOTS[j], pt), hw = halfWidth(ROOTS[j]) * L * 0.8, reach = L * 0.06 * splay(k, side);
+      const lx = -o.fy * side, ly = o.fx * side;
+      leg.px = o.x + lx * (hw + reach) + o.fx * k.reach;
+      leg.py = o.y + ly * (hw + reach) + o.fy * k.reach;
+    }
+    leg.stance = stance;
+    leg.u = stance ? 0 : (p - duty) / (1 - duty);
+    leg.w += ((stance ? 1 : 0) - leg.w) * e(30);
+    if (stance) down++;
+  }
+  // The see-saw: chest lowest as the forepaws land (cycle .45), hips lowest as the hind ones do.
+  const amp = k.mv * (0.25 + 0.75 * k.gal), c = Math.cos(TAU * (cyc - 0.45));
+  k.hc += (-c * amp - k.hc) * e(25);
+  k.hh += (c * amp - k.hh) * e(25);
+  k.es += (k.mv * (0.3 + 0.7 * k.gal) - k.es) * e(10);
+  k.air += ((down === 0 ? 1 : 0) - k.air) * e(30);
+  // Ears and tail repeat it a few frames late, each joint of the tail later still.
+  k.hcl += (k.hc - k.hcl) * e(40);
+  k.hhl1 += (k.hh - k.hhl1) * e(40);
+  k.hhl2 += (k.hhl1 - k.hhl2) * e(30);
+}
+
+/** Outer legs splay in a turn. */
+const splay = (k, side) => 1 - 0.35 * side * clamp(k.turn * 0.5, -1, 1);
 
 // ─── drawing ────────────────────────────────────────────────────────────────
 /** Nearest point on the render spine over segments `from`..`to`, classified against the body outline into `hit`. */
@@ -384,7 +454,7 @@ function project(k, px, py, from = 0, to = NODES - 2) {
   hit.tx = sx / len;
   hit.ty = sy / len;
   hit.seg = seg;
-  hit.inside = classify(hit.s, dist / L, ahead / L, past / L, hit);
+  hit.inside = classify(hit.s, dist / L, ahead / L, past / L, hit, 1 + 0.09 * rise(k, hit.s));
   return hit.inside;
 }
 
@@ -429,14 +499,24 @@ function setPart(parts, i, x1, y1, x2, y2, r1, r2, flag) {
 
 /** The render spine and the dog's ears, legs and tail for this frame. */
 function pose(k, t) {
-  const L = k.length, nodes = k.nodes, spine = k.spine, arc = k.arc, parts = k.parts, lie = k.lie;
+  const L = k.length, nodes = k.nodes, spine = k.spine, arc = k.arc, parts = k.parts, lie = k.lie, mv = k.mv, cyc = cycle(k);
   spine.set(nodes);
-  // Head and neck yaw about the NECK node, most at the snout.
-  const cx = nodes[NECK * 2], cy = nodes[NECK * 2 + 1];
+  // Gather and stretch: each node slides along the spine, more toward the head, the wave lagging from hips to chest.
+  for (let n = 0; n < NODES; n++) {
+    const a = Math.max(0, n - 1), b = Math.min(NODES - 1, n + 1);
+    const tx = nodes[a * 2] - nodes[b * 2], ty = nodes[a * 2 + 1] - nodes[b * 2 + 1], tl = Math.hypot(tx, ty) || 1;
+    const e = stretch(k, 1 - n / (NODES - 1)) / tl;
+    spine[n * 2] += tx * e;
+    spine[n * 2 + 1] += ty * e;
+  }
+  // Head and neck yaw about the NECK node, most at the snout; at a run the head traces a small figure
+  // eight (sideways once a stride, forward twice) so it stays level and steady against the chest's rock.
+  const cx = spine[NECK * 2], cy = spine[NECK * 2 + 1], run = mv * k.gal;
   for (let n = 0; n < NECK; n++) {
-    const a = k.look * (1 - n / NECK), c = Math.cos(a), s = Math.sin(a), dx = nodes[n * 2] - cx, dy = nodes[n * 2 + 1] - cy;
-    spine[n * 2] = cx + dx * c - dy * s;
-    spine[n * 2 + 1] = cy + dx * s + dy * c;
+    const w = 1 - n / NECK, a = k.look * w, c = Math.cos(a), s = Math.sin(a), dx = spine[n * 2] - cx, dy = spine[n * 2 + 1] - cy;
+    const side = L * 0.012 * run * w * Math.sin(TAU * cyc), fwd = L * 0.008 * run * w * Math.sin(2 * TAU * cyc);
+    spine[n * 2] = cx + dx * c - dy * s - Math.sin(k.heading) * side + Math.cos(k.heading) * fwd;
+    spine[n * 2 + 1] = cy + dx * s + dy * c + Math.cos(k.heading) * side + Math.sin(k.heading) * fwd;
   }
   // Sniffing: the nose weaves from side to side.
   if (k.mood === "sniff") {
@@ -450,29 +530,51 @@ function pose(k, t) {
   for (let n = 1; n < NODES; n++) arc[n] = arc[n - 1] + Math.hypot(spine[n * 2] - spine[(n - 1) * 2], spine[n * 2 + 1] - spine[(n - 1) * 2 + 1]);
   k.arcTotal = arc[NODES - 1] || 1;
 
-  const moving = smoothstep(4, 40, k.speed) * (1 - lie);
-  // Ears hang from the head and blow back when it runs, swinging out on the outside of a turn; the
-  // outer legs splay and the tail swings out too.
+  // Ears hang from the head and blow back when it runs; they swing out on the outside of a turn and
+  // flap with the chest's rock, a few frames late.
   let o = along(spine, 0.17, pt);
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1, lx = -o.fy * side, ly = o.fx * side;
     const rx = o.x + lx * L * 0.085, ry = o.y + ly * L * 0.085;
-    const out = L * Math.max(0.02, 0.06 * (1 + 0.3 * lie) - 0.03 * side * clamp(k.turn, -2, 2)), back = L * (0.05 + 0.04 * moving);
+    const out = L * Math.max(0.02, 0.06 * (1 + 0.3 * lie) - 0.03 * side * clamp(k.turn, -2, 2) + 0.025 * k.hcl), back = L * (0.05 + 0.04 * mv);
     setPart(parts, i, rx, ry, rx + lx * out - o.fx * back, ry + ly * out - o.fy * back, L * 0.05, L * 0.04, F_EAR);
   }
-  // Trot: diagonal pairs (front left + back right, front right + back left) swing half a cycle apart.
-  // Standing, they stay put; lying down they tuck in.
+  // Legs. Planted ones end at their world-space footprint (set at touchdown); swinging ones snap back
+  // and up, then reach forward smoothly to where they will land, tucking toward the centreline on the
+  // way (height isn't visible from above). Standing, they sit at neutral; lying down they tuck in.
+  const A = k.reach;
   for (let j = 0; j < 4; j++) {
-    const s = j < 2 ? 0.38 : 0.8, side = j % 2 ? 1 : -1, ph = j === 0 || j === 3 ? 0 : Math.PI;
+    const s = ROOTS[j], side = SIDES[j], leg = k.legs[j];
     o = along(spine, s, pt);
     const lx = -o.fy * side, ly = o.fx * side, hw = halfWidth(s) * L * 0.8;
-    const rx = o.x + lx * hw, ry = o.y + ly * hw, swing = L * 0.11 * moving * Math.sin(k.gait + ph), reach = L * (0.06 - 0.04 * lie) * (1 - 0.35 * side * clamp(k.turn * 0.5, -1, 1) * moving);
-    setPart(parts, 2 + j, rx, ry, rx + o.fx * swing + lx * reach, ry + o.fy * swing + ly * reach, L * 0.06, L * (0.05 - 0.012 * lie), F_LEG);
+    let rx = o.x + lx * hw, ry = o.y + ly * hw;
+    // The shoulder blade rides up and out when the foreleg takes weight.
+    if (j < 2) { rx += lx * L * 0.015 * leg.w + o.fx * L * 0.01 * leg.w; ry += ly * L * 0.015 * leg.w + o.fy * L * 0.01 * leg.w; }
+    const reach = L * (0.06 - 0.04 * lie) * splay(k, side);
+    const nx = rx + lx * reach, ny = ry + ly * reach;
+    let gx = leg.px, gy = leg.py, tuck = 0;
+    if (!leg.stance) {
+      const u = leg.u;
+      tuck = Math.sin(Math.PI * u);
+      const along1 = -A + 2 * A * (1 - Math.pow(1 - u, 2.2)) - 0.2 * A * Math.sin(Math.PI * Math.min(1, u / 0.25));
+      const lat = reach * (1 - 0.6 * tuck);
+      gx = rx + o.fx * along1 + lx * lat;
+      gy = ry + o.fy * along1 + ly * lat;
+    }
+    let fx = lerp(nx, gx, mv), fy = lerp(ny, gy, mv);
+    const d = Math.hypot(fx - rx, fy - ry), lim = L * 0.3;
+    if (d > lim) { fx = rx + ((fx - rx) * lim) / d; fy = ry + ((fy - ry) * lim) / d; }
+    const bulge = 1 + 0.1 * rise(k, s);
+    setPart(parts, 2 + j, rx, ry, fx, fy, L * 0.06 * bulge, L * (0.05 - 0.012 * lie) * (1 - 0.25 * tuck * mv), F_LEG);
   }
-  // A short stub of a tail that wags.
+  // A short tail in two joints: each wags a little later than the one before and flicks with the hips' rock.
   o = along(spine, 1, pt);
-  const a = Math.atan2(-o.fy, -o.fx) + Math.sin(k.wag) * (0.2 + 0.5 * k.excite) + clamp(k.turn, -3, 3) * 0.1;
-  setPart(parts, 6, o.x, o.y, o.x + Math.cos(a) * L * 0.2, o.y + Math.sin(a) * L * 0.2, L * 0.04, L * 0.028, F_TAIL);
+  const a0 = Math.atan2(-o.fy, -o.fx) + clamp(k.turn, -3, 3) * 0.1, ex = k.excite;
+  const a1 = a0 + Math.sin(k.wag - 0.15) * (0.1 + 0.25 * ex) + 0.1 * k.hhl1;
+  const a2 = a1 + Math.sin(k.wag - 0.35) * (0.12 + 0.3 * ex) + 0.12 * k.hhl2;
+  const tx = o.x + Math.cos(a1) * L * 0.11, ty = o.y + Math.sin(a1) * L * 0.11;
+  setPart(parts, 6, o.x, o.y, tx, ty, L * 0.04, L * 0.034, F_TAIL);
+  setPart(parts, 7, tx, ty, tx + Math.cos(a2) * L * 0.1, ty + Math.sin(a2) * L * 0.1, L * 0.034, L * 0.026, F_TAIL);
 }
 
 function draw(renderer, k, t) {
@@ -496,6 +598,8 @@ function draw(renderer, k, t) {
   const diag = Math.hypot(cw, ch);
   const dim = P.alpha * (P.depthFloor + (1 - P.depthFloor) * k.depth);
   const [tileLo, tileHi] = P.tile;
+  // The shadow slips away from the body while it is airborne.
+  const sh = k.air > 0.5 ? 1 : 0;
 
   for (let r = r0; r <= r1; r++) {
     for (let c = c0; c <= c1; c++) {
@@ -515,7 +619,7 @@ function draw(renderer, k, t) {
       // Points from the cell centre toward the covered side, i.e. across the outline into the dog.
       let gx = 0, gy = 0;
       // Cells well inside the body can't have a sub-sample outside it: full coverage.
-      const deepInside = centerHit && flag === F_BODY && s > 0.04 && s < 0.95 && halfWidth(s) * L - centerDist > diag * 0.35;
+      const deepInside = centerHit && flag === F_BODY && s > 0.04 && s < 0.95 && halfWidth(s) * L * 0.9 - centerDist > diag * 0.35;
       if (deepInside) hits = 5;
 
       for (let q = 0; !deepInside && q < SUBSAMPLES.length; q += 2) {
@@ -550,10 +654,10 @@ function draw(renderer, k, t) {
         const color = flag === F_EAR ? P[coat.ear] : flag === F_BODY || flag === F_EYE || flag === F_NOSE ? skin(P, k, s, v) : P[coat.fur];
         const facing = side * (0.6 * ty - 0.8 * tx) * across;
         // Edges, legs and tail are shaded darker, so the silhouette and the limbs stand out from the back.
-        const lum = clamp(0.22 + 0.5 * Math.sqrt(1 - across * across) + 0.18 * facing - 0.3 * smoothstep(0.7, 1, across) - (flag === F_LEG || flag === F_TAIL ? 0.15 : 0), 0, 1);
+        const lum = clamp(0.22 + 0.5 * Math.sqrt(1 - across * across) + 0.18 * facing + 0.12 * rise(k, s) - 0.3 * smoothstep(0.7, 1, across) - (flag === F_LEG || flag === F_TAIL ? 0.15 : 0), 0, 1);
         tile = mix(P.bg, color, tileLo + (tileHi - tileLo) * lum);
         if (full) {
-          if (flag === F_BODY && hits === 5 && c + 1 < cols && r + 1 < rows) grid.shadow[(r + 1) * cols + c + 1] = 1;
+          if (flag === F_BODY && hits === 5 && c + 1 + sh < cols && r + 1 + sh < rows) grid.shadow[(r + 1 + sh) * cols + c + 1 + sh] = 1;
           tileAlpha = dim;
           glyph = TILE_GLYPHS[clamp(Math.round((1 - lum) * 4) + (key >>> 4) % 3, 0, TILE_GLYPHS.length - 1)];
           rgb = shade(tile, P.ink);
