@@ -8,10 +8,12 @@ import { TAU, clamp, rand, smoothstep, angleDiff, mix, shade, packRgb, hash3, va
 // ─── constants ──────────────────────────────────────────────────────────────
 const TILE_GLYPHS = "t%SX8@#";              // dense in shadow, sparse in light
 const SUBSAMPLES = [0.25, 0.25, 0.75, 0.25, 0.25, 0.75, 0.75, 0.75];
-const NODES = 8;                             // spine samples, snout first, rump last
-const MAX_BEND = 0.07;                       // dogs bend far less than koi: only turning curves the spine
+const NODES = 14;                            // spine samples, snout first, rump last
+const NECK = 4;                              // the head and neck yaw about this node
+const MAX_BEND = 0.16;                       // most one joint may bend (radians): enough to curve through a turn, too little to fold
+const SIZES = [1, 0.75, 1.35, 0.9];          // each dog its own size, x the base length
 const PARTS = 7;                             // ear, ear, 4 legs, tail: capsules (x1 y1 x2 y2 r1 r2 flag)
-const PROBES = [0, 3, 6];                    // spine nodes tested for dog-on-dog contact
+const PROBES = [0, 5, 10];                    // spine nodes tested for dog-on-dog contact
 const GRAVITY = 1400, BOUNCE = 0.55, ROLL_DRAG = 2.4, LIFT = 0.6;  // ball: px/s², restitution, 1/s, screen px per px of height
 const F_BODY = 1, F_EAR = 2, F_LEG = 3, F_TAIL = 4, F_EYE = 5, F_NOSE = 6;
 
@@ -32,7 +34,7 @@ const MOODS = {
   wander: { weight: () => 3, secs: [5, 12], speed: [0.6, 1], radius: 0.6, roam: 0.6 },
   sniff: { weight: () => 2, secs: [3, 7], speed: [0.12, 0.3], radius: 0.4, roam: 0.9 },   // slow, nose weaving
   rest: { weight: (e) => 1.6 / e, secs: [6, 14], speed: [0, 0] },                        // lies down
-  chase: { secs: [60, 60], speed: [1.9, 2.4], radius: 0.3 },                              // after the ball
+  chase: { secs: [60, 60], speed: [1.9, 2.4], radius: 0.45 },                             // after the ball
   carry: { secs: [4, 8], speed: [0.9, 1.2], radius: 0.45, roam: 0.35 },                   // has the ball, trots about, then drops it
   follow: { secs: [60, 60], speed: [1, 1.3], radius: 0.45 },                              // trails the carrier
 };
@@ -69,7 +71,7 @@ function classify(s, a, ahead, past, out) {
   const across = a / w;
   out.across = across;
   out.flag = s < 0.035 && across < 0.8 ? F_NOSE
-    : s > 0.095 && s < 0.155 && across > 0.45 && across < 0.9 ? F_EYE : F_BODY;
+    : s > 0.105 && s < 0.14 && across > 0.5 && across < 0.85 ? F_EYE : F_BODY;
   return true;
 }
 
@@ -106,7 +108,8 @@ const ballOf = (pond) => pond.creatures.find((c) => c.isBall);
 
 function spawn(pond, species, i) {
   const W = pond.width, H = pond.height;
-  const length = clamp(Math.min(W, H) * 0.2, 110, 190) * rand(0.85, 1.05);
+  const size = SIZES[i % SIZES.length] * rand(0.96, 1.04);
+  const length = clamp(Math.min(W, H) * 0.44, 260, 400) * size;
   const seg = length / (NODES - 1);
   const x = rand(W * 0.1, W * 0.9), y = rand(H * 0.1, H * 0.9), heading = rand(0, TAU);
   const nodes = new Float32Array(NODES * 2);
@@ -115,9 +118,9 @@ function spawn(pond, species, i) {
     nodes[n * 2 + 1] = y - Math.sin(heading) * seg * n;
   }
   const k = {
-    species, id: pond.nextId++, length, nodes, heading,
+    species, id: pond.nextId++, length, size, nodes, heading,
     coat: COATS[i % COATS.length], marks: [],
-    speed: 0, gait: rand(0, TAU), wag: rand(0, TAU), turn: 0, turnRate: 0, wander: 0,
+    speed: 0, gait: rand(0, TAU), wag: rand(0, TAU), turn: 0, turnRate: 0, look: 0, wander: 0,
     energy: rand(0.7, 1.3), excite: 0.3, lie: 0,
     mood: "wander", moodUntil: rand(2, 8), vMood: 1, follow: null, slot: 0,
     goalX: 0, goalY: 0, goalAt: 0, reactAt: 0,
@@ -155,12 +158,21 @@ function setMood(pond, k, name, to = null) {
   k.follow = to;
 }
 
+/** Where the mouth is: the head and neck yaw toward where the dog is looking, ahead of the body. */
+function snout(k, o) {
+  const nodes = k.nodes, cx = nodes[NECK * 2], cy = nodes[NECK * 2 + 1], c = Math.cos(k.look), s = Math.sin(k.look);
+  const dx = nodes[0] - cx, dy = nodes[1] - cy, a = k.heading + k.look, r = k.length * 0.05;
+  o.x = cx + dx * c - dy * s + Math.cos(a) * r;
+  o.y = cy + dx * s + dy * c + Math.sin(a) * r;
+  return o;
+}
+const mouth = { x: 0, y: 0 };
+
 /** The carrier lets the ball go at its mouth with a small hop; it rolls to a stop and nobody cares until it is thrown again. */
 function drop(pond, k, ball) {
   if (ball?.carriedBy === k) {
     ball.carriedBy = null;
-    ball.x = k.nodes[0] + Math.cos(k.heading) * k.length * 0.05;
-    ball.y = k.nodes[1] + Math.sin(k.heading) * k.length * 0.05;
+    snout(k, ball);
     ball.vx = Math.cos(k.heading) * 50;
     ball.vy = Math.sin(k.heading) * 50;
     ball.vz = 140;
@@ -182,7 +194,9 @@ function moodGoal(pond, k, ball) {
   const time = pond.time, L = k.length, hx = k.nodes[0], hy = k.nodes[1];
   if (k.mood === "chase") {
     if (!ball?.chaseable || ball.carriedBy) { setMood(pond, k, pickMood(k)); return null; }
-    return { x: ball.x + ball.vx * 0.25, y: ball.y + ball.vy * 0.25 };
+    // Aims where the ball will be by the time it gets there, not where it is.
+    const lead = clamp(Math.hypot(ball.x - hx, ball.y - hy) / (k.speed + 80), 0, 0.6);
+    return { x: ball.x + ball.vx * lead, y: ball.y + ball.vy * lead };
   }
   if (k.mood === "carry") {
     if (ball?.carriedBy !== k) { setMood(pond, k, pickMood(k)); return null; }  // thrown again out of its mouth
@@ -198,7 +212,7 @@ function moodGoal(pond, k, ball) {
     if (!pond.creatures.includes(o) || o.mood !== "carry") { setMood(pond, k, pickMood(k)); return null; }
     // A spot behind and beside the carrier's rump, each follower its own.
     const c = Math.cos(o.heading), s = Math.sin(o.heading), t = (NODES - 1) * 2;
-    const back = L * (1 + 0.6 * (k.slot >> 1)), side = (k.slot % 2 ? 1 : -1) * L * 0.5;
+    const back = (L + o.length) * 0.5 * (1 + 0.6 * (k.slot >> 1)), side = (k.slot % 2 ? 1 : -1) * (L + o.length) * 0.25;
     return { x: o.nodes[t] - c * back - s * side, y: o.nodes[t + 1] - s * back + c * side };
   }
   if (k.mood === "sniff") {
@@ -220,7 +234,7 @@ const hit = { flag: 0, across: 1, s: 0, v: 0, dist: 0, tx: 1, ty: 0, seg: 0, ins
 function step(pond, k, dt) {
   const W = pond.width, H = pond.height, time = pond.time;
   const L = k.length, nodes = k.nodes, hx = nodes[0], hy = nodes[1];
-  const cruise = 28 + L * 0.32, ball = ballOf(pond);
+  const cruise = 40 + L * 0.22, ball = ballOf(pond);
 
   // The ball is in play and this dog has noticed: after it. Otherwise moods run out and change.
   if (ball?.chaseable && !ball.carriedBy && time >= k.reactAt && k.mood !== "chase" && k.mood !== "carry") setMood(pond, k, "chase");
@@ -287,23 +301,31 @@ function step(pond, k, dt) {
   dx += PUSH.x * yieldTo;
   dy += PUSH.y * yieldTo;
 
-  // Turning: the rate eases toward one proportional to how far off course it is. A dog can pivot
-  // slowly on the spot, and a chasing one turns hard.
+  // Turning: the rate chases one proportional to how far off course it is, but can only change at a
+  // limited angular acceleration, so the heading never snaps. Wider arcs at speed; a dog can pivot
+  // slowly on the spot, and a chasing one turns harder.
   const desired = Math.atan2(dy, dx);
-  const maxRate = k.mood === "rest" ? 0 : Math.min(chasing ? 6.5 : 2.6, Math.max(k.speed / ((mood.radius ?? 0.6) * L), 1.4));
+  const radius = (mood.radius ?? 0.6) * (1 + 0.5 * clamp(k.speed / (cruise * 2.4), 0, 1));
+  const maxRate = k.mood === "rest" ? 0 : Math.min(chasing ? 5 : 2.4, Math.max(k.speed / (radius * L), 1));
   const err = angleDiff(k.heading, desired);
-  const wantRate = maxRate * clamp(err / (chasing ? 0.25 : 0.6), -1, 1);
-  k.turnRate += (wantRate - k.turnRate) * Math.min(1, dt * (chasing ? 10 : 3));
+  const wantRate = maxRate * clamp(err / (chasing ? 0.4 : 0.8), -1, 1);
+  const accel = (chasing ? 24 : 8) * dt;
+  k.turnRate += clamp(wantRate - k.turnRate, -accel, accel);
   const turned = clamp(k.turnRate * dt, -Math.abs(err), Math.abs(err));
   k.heading += turned;
   k.turn += (turned / dt - k.turn) * Math.min(1, dt * 3);
+  // The head leads: it yaws toward where the dog wants to go before the body has come round.
+  k.look += ((k.mood === "rest" ? 0 : clamp(err * 0.5, -0.45, 0.45)) - k.look) * Math.min(1, dt * 6);
 
-  // Speed: eases to what the mood wants. Close to the ball but pointing elsewhere it brakes to turn
-  // in, or it would orbit it; trailing the carrier it stands once it has caught up.
+  // Speed: eases to what the mood wants. It brakes in tight turns, and chasing it brakes until it can
+  // turn in on the ball: the circle through the dog's heading and the ball has radius d / (2 sin err),
+  // and it can only turn that tight at speed <= maxRate x radius. Without that it would orbit the ball.
   const aligned = 1 - smoothstep(0.2, 0.7, Math.abs(err));
-  let target = cruise * k.vMood;
-  if (chasing) target *= 1 - 0.6 * closing * (1 - aligned);
-  else if (k.mood === "follow") target *= goalD < L * 0.25 ? 0 : clamp(goalD / (L * 0.9), 0, 1.5);
+  let target = cruise * k.vMood * (1 - (0.3 + (chasing ? 0.6 * closing : 0)) * (1 - aligned));
+  if (chasing) {
+    const sin = Math.abs(err) > Math.PI / 2 ? 1 : Math.max(Math.abs(Math.sin(err)), 0.15);
+    target = Math.min(target, Math.max((maxRate * goalD) / (2 * sin), cruise * 0.25));
+  } else if (k.mood === "follow") target *= goalD < L * 0.25 ? 0 : clamp(goalD / (L * 0.9), 0, 1.5);
   if (k.mood !== "rest") target = Math.max(target, cruise * (over > 0 ? 1.2 : 0.8 * wall));  // a slow dog can't turn away from a wall
   k.speed = Math.max(0, k.speed + (target - k.speed) * Math.min(1, dt * (target > k.speed ? 3 : 6)));
 
@@ -321,14 +343,17 @@ function step(pond, k, dt) {
     prevAngle = angle;
   }
 
-  // Legs advance with distance run (one trot cycle per 0.45 body lengths); the tail wags faster when worked up.
+  // Legs advance with distance run (one trot cycle per 0.45 body lengths, so small dogs take quicker, shorter steps); the tail wags faster when worked up.
   k.gait += (TAU * k.speed * dt) / (0.45 * L);
   k.excite += (EXCITE[k.mood] - k.excite) * Math.min(1, dt * 2);
   k.wag += dt * (3 + 11 * k.excite);
   k.lie += ((k.mood === "rest" && k.speed < 4 ? 1 : 0) - k.lie) * Math.min(1, dt * 2.5);
 
   // Jaws on the ball: close enough, and low enough to snatch.
-  if (chasing && ball.z < L * 0.35 && Math.hypot(ball.x - nodes[0], ball.y - nodes[1]) < L * 0.16 + 8) grab(pond, k, ball);
+  if (chasing && ball.z < L * 0.35) {
+    snout(k, mouth);
+    if (Math.hypot(ball.x - mouth.x, ball.y - mouth.y) < L * 0.16 + 8) grab(pond, k, ball);
+  }
 }
 
 // ─── drawing ────────────────────────────────────────────────────────────────
@@ -406,10 +431,17 @@ function setPart(parts, i, x1, y1, x2, y2, r1, r2, flag) {
 function pose(k, t) {
   const L = k.length, nodes = k.nodes, spine = k.spine, arc = k.arc, parts = k.parts, lie = k.lie;
   spine.set(nodes);
+  // Head and neck yaw about the NECK node, most at the snout.
+  const cx = nodes[NECK * 2], cy = nodes[NECK * 2 + 1];
+  for (let n = 0; n < NECK; n++) {
+    const a = k.look * (1 - n / NECK), c = Math.cos(a), s = Math.sin(a), dx = nodes[n * 2] - cx, dy = nodes[n * 2 + 1] - cy;
+    spine[n * 2] = cx + dx * c - dy * s;
+    spine[n * 2 + 1] = cy + dx * s + dy * c;
+  }
   // Sniffing: the nose weaves from side to side.
   if (k.mood === "sniff") {
-    for (let n = 0; n < 3; n++) {
-      const off = L * 0.025 * (1 - n / 3) * Math.sin(t * 8 + k.id);
+    for (let n = 0; n < NECK; n++) {
+      const off = L * 0.03 * (1 - n / NECK) * Math.sin(t * 8 + k.id);
       spine[n * 2] -= Math.sin(k.heading) * off;
       spine[n * 2 + 1] += Math.cos(k.heading) * off;
     }
@@ -419,12 +451,13 @@ function pose(k, t) {
   k.arcTotal = arc[NODES - 1] || 1;
 
   const moving = smoothstep(4, 40, k.speed) * (1 - lie);
-  // Ears hang from the head and blow back when it runs, swinging out on the outside of a turn.
+  // Ears hang from the head and blow back when it runs, swinging out on the outside of a turn; the
+  // outer legs splay and the tail swings out too.
   let o = along(spine, 0.17, pt);
   for (let i = 0; i < 2; i++) {
     const side = i ? 1 : -1, lx = -o.fy * side, ly = o.fx * side;
     const rx = o.x + lx * L * 0.085, ry = o.y + ly * L * 0.085;
-    const out = L * (0.06 * (1 + 0.3 * lie) + 0.012 * side * clamp(k.turn, -2, 2)), back = L * (0.05 + 0.04 * moving);
+    const out = L * Math.max(0.02, 0.06 * (1 + 0.3 * lie) - 0.03 * side * clamp(k.turn, -2, 2)), back = L * (0.05 + 0.04 * moving);
     setPart(parts, i, rx, ry, rx + lx * out - o.fx * back, ry + ly * out - o.fy * back, L * 0.05, L * 0.04, F_EAR);
   }
   // Trot: diagonal pairs (front left + back right, front right + back left) swing half a cycle apart.
@@ -433,12 +466,12 @@ function pose(k, t) {
     const s = j < 2 ? 0.38 : 0.8, side = j % 2 ? 1 : -1, ph = j === 0 || j === 3 ? 0 : Math.PI;
     o = along(spine, s, pt);
     const lx = -o.fy * side, ly = o.fx * side, hw = halfWidth(s) * L * 0.8;
-    const rx = o.x + lx * hw, ry = o.y + ly * hw, swing = L * 0.11 * moving * Math.sin(k.gait + ph), reach = L * (0.06 - 0.04 * lie);
+    const rx = o.x + lx * hw, ry = o.y + ly * hw, swing = L * 0.11 * moving * Math.sin(k.gait + ph), reach = L * (0.06 - 0.04 * lie) * (1 - 0.35 * side * clamp(k.turn * 0.5, -1, 1) * moving);
     setPart(parts, 2 + j, rx, ry, rx + o.fx * swing + lx * reach, ry + o.fy * swing + ly * reach, L * 0.06, L * (0.05 - 0.012 * lie), F_LEG);
   }
   // A short stub of a tail that wags.
   o = along(spine, 1, pt);
-  const a = Math.atan2(-o.fy, -o.fx) + Math.sin(k.wag) * (0.2 + 0.5 * k.excite);
+  const a = Math.atan2(-o.fy, -o.fx) + Math.sin(k.wag) * (0.2 + 0.5 * k.excite) + clamp(k.turn, -3, 3) * 0.1;
   setPart(parts, 6, o.x, o.y, o.x + Math.cos(a) * L * 0.2, o.y + Math.sin(a) * L * 0.2, L * 0.04, L * 0.028, F_TAIL);
 }
 
@@ -453,7 +486,7 @@ function draw(renderer, k, t) {
     minY = Math.min(minY, spine[n * 2 + 1]); maxY = Math.max(maxY, spine[n * 2 + 1]);
   }
   // Nothing (legs, ears, tail) reaches farther than this from the spine.
-  const reach = L * 0.32;
+  const reach = L * 0.36;
   const c0 = Math.max(0, Math.floor((minX - reach) / cw));
   const c1 = Math.min(cols - 1, Math.floor((maxX + reach) / cw));
   const r0 = Math.max(0, Math.floor((minY - reach) / ch));
@@ -469,9 +502,9 @@ function draw(renderer, k, t) {
       const x = c * cw, y = r * ch;
       const centerHit = sample(k, x + cw / 2, y + ch / 2, 0, NODES - 2);
       const centerDist = hit.dist, centerSeg = hit.seg;
-      if (!centerHit && centerDist > L * 0.3 + diag) {
+      if (!centerHit && centerDist > L * 0.34 + diag) {
         // Distance to the spine changes by at most a cell per cell: skip ahead.
-        c += Math.max(0, Math.floor((centerDist - L * 0.3 - diag) / cw));
+        c += Math.max(0, Math.floor((centerDist - L * 0.34 - diag) / cw));
         continue;
       }
 
@@ -516,7 +549,8 @@ function draw(renderer, k, t) {
         // top-left, with a dense glyph etched on top.
         const color = flag === F_EAR ? P[coat.ear] : flag === F_BODY || flag === F_EYE || flag === F_NOSE ? skin(P, k, s, v) : P[coat.fur];
         const facing = side * (0.6 * ty - 0.8 * tx) * across;
-        const lum = clamp(0.22 + 0.5 * Math.sqrt(1 - across * across) + 0.18 * facing, 0, 1);
+        // Edges, legs and tail are shaded darker, so the silhouette and the limbs stand out from the back.
+        const lum = clamp(0.22 + 0.5 * Math.sqrt(1 - across * across) + 0.18 * facing - 0.3 * smoothstep(0.7, 1, across) - (flag === F_LEG || flag === F_TAIL ? 0.15 : 0), 0, 1);
         tile = mix(P.bg, color, tileLo + (tileHi - tileLo) * lum);
         if (full) {
           if (flag === F_BODY && hits === 5 && c + 1 < cols && r + 1 < rows) grid.shadow[(r + 1) * cols + c + 1] = 1;
@@ -548,7 +582,7 @@ function draw(renderer, k, t) {
 /** Running through grass: a faint rustle at the shoulders and hips. */
 function wake(r, k) {
   if (k.speed < 8) return;
-  for (const n of [1, NODES - 2]) r.stir(k.nodes[n * 2], k.nodes[n * 2 + 1], 0.03 + k.speed * 0.001);
+  for (const n of [2, NODES - 3]) r.stir(k.nodes[n * 2], k.nodes[n * 2 + 1], 0.03 + k.speed * 0.001);
 }
 
 /** The dog species: `count` dogs (default 4), each with its own coat. */
@@ -578,8 +612,7 @@ function seedBall(pond, species) {
 function stepBall(pond, b, dt) {
   if (b.carriedBy) {
     const k = b.carriedBy;
-    b.x = k.nodes[0] + Math.cos(k.heading) * k.length * 0.05;
-    b.y = k.nodes[1] + Math.sin(k.heading) * k.length * 0.05;
+    snout(k, b);
     b.z = k.length * 0.06;
     b.vx = b.vy = b.vz = 0;
     return;
