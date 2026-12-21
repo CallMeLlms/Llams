@@ -113,7 +113,8 @@ const ballOf = (pond) => pond.creatures.find((c) => c.isBall);
 
 function spawn(pond, species, i) {
   const W = pond.width, H = pond.height;
-  const size = SIZES[i % SIZES.length] * rand(0.96, 1.04);
+  // rand(0.5, 0.70);
+  const size = SIZES[i % SIZES.length] * 0.68 
   const length = clamp(Math.min(W, H) * 0.44, 260, 400) * size;
   const seg = length / (NODES - 1);
   const x = rand(W * 0.1, W * 0.9), y = rand(H * 0.1, H * 0.9), heading = rand(0, TAU);
