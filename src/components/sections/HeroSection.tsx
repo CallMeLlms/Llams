@@ -1,13 +1,27 @@
+import styles from "./HeroSection.module.css";
+
 export default function HeroSection() {
   return (
     <section
       id="intro"
-      className="flex min-h-screen items-center justify-center px-4 py-20 sm:px-8"
+      className="relative flex min-h-screen overflow-hidden px-4 py-8 sm:px-8"
     >
-      <div className="flex w-full max-w-6xl flex-col items-center gap-4">
-        <p className="max-w-full text-blue-700 px-2 text-center text-xl leading-[0.95] tracking-normal sm:text-2xl lg:text-4xl">
-          {"I rather lie"}
-        </p>
+    {/* Whole layout will be 50/50 */}
+
+
+    {/* This will be 50 percent of the viewport canvass occupying half of it */}
+      <div className="relative z-10 flex w-full justify-end flex-col">
+        {/* nav items */}
+        <div>
+
+        </div>
+        
+        <h1 data-pond-avoid className={styles.title}>Lorem ipsum dolor sit amet.</h1>
+
+        <div data-pond-avoid className="flex w-full justify-between">
+          <p className="font-body text-xl font-semibold">Year</p>
+          <p className="font-body text-xl font-semibold">2000</p>
+        </div>
       </div>
     </section>
   );

@@ -93,3 +93,23 @@ export const projects: Project[] = [
   //   ],
   // },
 ];
+
+export const navItems: NavigationItem[] = [
+  { label: "Home", href: "/" },
+  { label: "Projects", href: "/projects" },
+  { label: "About", href: "/about" },
+  { label: "Experience", href: "/experience" },
+];
+
+// Mock content, to be replaced.
+export const aboutMock = [
+  "Full Stack Developer based in the Philippines.",
+  "Web and mobile: Laravel, React, React Native, Node.js.",
+  "Mock entry, to be replaced.",
+];
+
+export const experienceMock = [
+  { role: "Software Developer Intern", org: "Moodlearning", period: "Oct 2025 – Apr 2026" },
+  { role: "Lead Mobile Developer", org: "MathSync capstone", period: "Oct 2025 – May 2026" },
+  { role: "Mock role", org: "Mock company", period: "2026" },
+];
