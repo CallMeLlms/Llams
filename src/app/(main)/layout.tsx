@@ -1,4 +1,4 @@
-import SiteNav from "@/components/nav/SiteNav";
+import NavReveal from "@/components/nav/NavReveal";
 import PondBackground from "@/components/visuals/pond/PondBackground";
 
 export default function MainLayout({
@@ -9,8 +9,8 @@ export default function MainLayout({
   return (
     <div className="min-h-screen overflow-x-hidden text-foreground">
       <PondBackground />
-      <SiteNav />
-      {children}
+      <NavReveal />
+      <div data-page-content>{children}</div>
     </div>
   );
 }
