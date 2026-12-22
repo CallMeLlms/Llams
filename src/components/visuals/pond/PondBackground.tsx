@@ -33,7 +33,7 @@ export default function PondBackground() {
     const pond = mount(canvas.current, {
       theme: "light",
       palette: { light: LIGHT },
-      species: [dog({ count: 4 }), ball()],
+      species: [dog({ count: 6 }), ball()],
       feed: false,
       onClick: (x: number, y: number, p: Parameters<typeof throwBall>[0]) => throwBall(p, x, y),
     });

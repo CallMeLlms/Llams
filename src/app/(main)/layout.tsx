@@ -9,7 +9,7 @@ export default function MainLayout({
   return (
     <div className="min-h-screen overflow-x-hidden text-foreground">
       <PondBackground />
-      <SiteNav />
+      {/* <SiteNav /> */}
       {children}
     </div>
   );
