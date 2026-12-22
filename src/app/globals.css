@@ -93,6 +93,7 @@
 }
 
 [data-page-content] {
+  isolation: isolate;
   transition: opacity 200ms;
 }
 

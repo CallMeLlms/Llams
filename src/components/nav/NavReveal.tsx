@@ -126,6 +126,14 @@ export default function NavReveal() {
     setPhase("closed");
   }, [setPhase]);
 
+  // Back/forward while open; link clicks already close in onClick.
+  const lastPath = useRef(pathname);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    closeNow();
+  }, [pathname, closeNow]);
+
   useEffect(() => {
     const r = canvas.current && createNavDitherRenderer(canvas.current);
     renderer.current = r || null;
