@@ -91,13 +91,3 @@
     @apply font-sans;
   }
 }
-
-[data-page-content] {
-  isolation: isolate;
-  transition: opacity 200ms;
-}
-
-html[data-nav-open] [data-page-content] {
-  opacity: 0;
-  pointer-events: none;
-}
