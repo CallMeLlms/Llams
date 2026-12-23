@@ -1,14 +1,13 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { gsap } from "@/lib/gsap";
 import { aboutMock } from "@/lib/portfolio-data";
-import usePageEnter from "@/components/transition/usePageEnter";
 
 export default function AboutPage() {
   const root = useRef<HTMLElement>(null);
 
-  usePageEnter(() => {
+  useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         "[data-intro]",
@@ -17,7 +16,7 @@ export default function AboutPage() {
       );
     }, root);
     return () => ctx.revert();
-  });
+  }, []);
 
   return (
     <section ref={root} className="min-h-screen px-4 py-20 sm:px-8">
