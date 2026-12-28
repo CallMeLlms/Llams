@@ -1,0 +1,49 @@
+.panel {
+  --row-pad: 8px;
+  --cols: minmax(0, 4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  font-family: var(--font-roboto);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: 16px;
+  width: 100%;
+}
+
+.head {
+  padding-bottom: var(--row-pad);
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.row {
+  padding: var(--row-pad) 0;
+  cursor: pointer;
+}
+
+/* truncate at column width */
+.cell {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.year {
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    --cols: minmax(0, 1fr) auto;
+  }
+
+  .wide {
+    display: none;
+  }
+}
