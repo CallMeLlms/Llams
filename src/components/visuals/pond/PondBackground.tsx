@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { mount } from "./pond.js";
-import { dog, ball, throwBall } from "./dog.js";
+import { dog, ball, throwBall, sleepAll, wakeNearest } from "./dog.js";
+import { preloader, preloading, type PondInstance } from "@/lib/preloader";
 
 // Portfolio palette: Electric/Deep Cobalt, Muted Blue, Soft Periwinkle, Pale Blue.
 const COBALT = [38, 62, 232];
@@ -12,8 +13,9 @@ const PERIWINKLE = [150, 158, 216];
 const PALE = [216, 221, 249];
 
 const LIGHT = {
-  page: [255, 255, 255],
-  bg: [255, 255, 255],
+  // --background, oklch(0.9761 0 0): the preloader's wipe to day ends on the site background.
+  page: [247, 247, 247],
+  bg: [247, 247, 247],
   water: MUTED,
   shadow: MUTED,
   pellet: DEEP,
@@ -24,20 +26,47 @@ const LIGHT = {
   dogDeep: DEEP,
 };
 
+// The preloader's night: the same cobalt family, sunk into a deep navy (page = --night).
+const NIGHT = {
+  page: [10, 13, 40],
+  bg: [10, 13, 40],
+  fg: PALE,
+  water: [70, 80, 150],
+  shadow: [0, 0, 0],
+  pellet: PALE,
+  dogFur: [120, 130, 200],
+  dogPale: PALE,
+  dogMuted: [90, 100, 170],
+  dogCobalt: [110, 128, 255],
+  dogDeep: [80, 98, 240],
+};
+
 export default function PondBackground() {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     if (!canvas.current) return;
-    // Clicks throw the ball (the engine applies its own guards: links/buttons, text, outside the canvas).
+    const night = (preloader.night = preloading());
+    // Clicks throw the ball (the engine applies its own guards: links/buttons, text, outside the canvas);
+    // at night they wake the nearest sleeping dog instead.
     const pond = mount(canvas.current, {
-      theme: "light",
-      palette: { light: LIGHT },
+      theme: night ? "dark" : "light",
+      palette: { light: LIGHT, dark: NIGHT },
       species: [dog({ count: 6 }), ball()],
       feed: false,
-      onClick: (x: number, y: number, p: Parameters<typeof throwBall>[0]) => throwBall(p, x, y),
+      onClick: (x: number, y: number, p: Parameters<typeof throwBall>[0]) =>
+        preloader.night ? wakeNearest(p, x, y, 280) : throwBall(p, x, y),
+      onFrame: (inst: PondInstance) => {
+        if (preloader.night) sleepAll(inst.pond);
+        preloader.onFrame?.(inst);
+      },
     });
-    return () => pond.destroy();
+    if (night) sleepAll(pond.pond);
+    preloader.pond = pond;
+    return () => {
+      pond.destroy();
+      preloader.pond = null;
+    };
   }, []);
 
   return (

@@ -71,6 +71,34 @@
   /* --transition-color: oklch(0.62 0.21 29); */
   /* --transition-color: oklch(0.55 0.2 264); */
   /* --transition-color: #0a0a0a; */
+
+  /* preloader night; matches the pond's NIGHT page colour */
+  --night: rgb(10 13 40);
+}
+
+/* Preloader (first visit per session, see Preloader.tsx): night page, content hidden until the handoff. */
+html:not([data-preloaded]) body {
+  background: var(--night);
+}
+html:not([data-preloaded]) [data-page] {
+  visibility: hidden;
+}
+/* Never trap anyone: if the preloader script never starts, get out of the way after 6s. */
+html:not([data-preloaded]):not([data-alive]) body {
+  animation: preloader-day 0s 6s forwards;
+}
+html:not([data-preloaded]):not([data-alive]) [data-page] {
+  animation: preloader-shown 0s 6s forwards;
+}
+@keyframes preloader-day {
+  to {
+    background: var(--background);
+  }
+}
+@keyframes preloader-shown {
+  to {
+    visibility: visible;
+  }
 }
 
 .dark {

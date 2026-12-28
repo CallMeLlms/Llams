@@ -1,5 +1,6 @@
 import SiteNav from "@/components/nav/SiteNav";
 import PondBackground from "@/components/visuals/pond/PondBackground";
+import Preloader from "@/components/loader/Preloader";
 
 export default function MainLayout({
   children,
@@ -8,9 +9,14 @@ export default function MainLayout({
 }>) {
   return (
     <div className="min-h-screen overflow-x-hidden text-foreground">
+      {/* before Preloader: its effect reads the pond PondBackground mounts */}
       <PondBackground />
-      <SiteNav />
-      {children}
+      {/* hidden and inert while the preloader plays */}
+      <div data-page>
+        <SiteNav />
+        {children}
+      </div>
+      <Preloader />
     </div>
   );
 }

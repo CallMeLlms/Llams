@@ -168,6 +168,43 @@ function setMood(pond, k, name, to = null) {
   k.follow = to;
 }
 
+// ─── sleep (the preloader's night) ──────────────────────────────────────────
+// `k.sleep`: undefined until put down, true asleep, false woken. Call sleepAll every night frame so
+// dogs seeded later lie down too; woken ones are left alone.
+
+/** Every dog not yet put down lies down where it is, at once, and stays down. */
+export function sleepAll(pond) {
+  for (const k of pond.creatures) {
+    if (k.isBall || k.sleep !== undefined) continue;
+    Object.assign(k, { mood: "rest", moodUntil: pond.time + 1e6, vMood: 0, goalAt: 0, follow: null, speed: 0, lie: 1, sleep: true });
+  }
+}
+
+/** `k` gets up and sniffs about, with a ripple where it lay. */
+export function wakeDog(pond, k) {
+  setMood(pond, k, "sniff");
+  k.sleep = false;
+  pond.ripples.push({ x: k.nodes[0], y: k.nodes[1], born: pond.time, strength: 0.22 });
+}
+
+/** Wakes one sleeping dog at random, if any. */
+export function wakeAny(pond) {
+  const asleep = pond.creatures.filter((k) => k.sleep);
+  if (asleep.length) wakeDog(pond, asleep[(Math.random() * asleep.length) | 0]);
+}
+
+/** A tap at (x, y): a ripple, and the nearest sleeping dog within `maxDist` wakes. */
+export function wakeNearest(pond, x, y, maxDist) {
+  pond.ripples.push({ x, y, born: pond.time, strength: 0.35 });
+  let best = null, bestD = maxDist;
+  for (const k of pond.creatures) {
+    if (!k.sleep) continue;
+    const d = Math.hypot(k.nodes[0] - x, k.nodes[1] - y);
+    if (d < bestD) { bestD = d; best = k; }
+  }
+  if (best) wakeDog(pond, best);
+}
+
 const cycle = (k) => frac(k.gait / TAU);
 /** Spine stretch at `u` (0 rump .. 1 snout): the extension/gather wave runs from the hips to the chest, lagging a little. */
 const stretch = (k, u) => k.length * 0.06 * k.es * u * Math.sin(TAU * (cycle(k) - 0.12) - 0.6 * u);

@@ -640,11 +640,24 @@ export function mount(target, options = {}) {
   let themeMode = o.theme;
   renderer.setTheme(themeMode === "auto" ? prefersLight.matches : themeMode === "light");
 
+  /**
+   * Screen → canvas pixels. A CSS transform on the canvas (a zoom) changes its on-screen box but not
+   * its layout size, which is what the simulation is sized to.
+   */
+  function screenToCanvas() {
+    const r = canvas.getBoundingClientRect();
+    const sx = canvas.clientWidth / r.width, sy = canvas.clientHeight / r.height;
+    return (x, y) => [(x - r.left) * sx, (y - r.top) * sy];
+  }
+
   /** Content creatures steer around and fade beneath. */
   function measure() {
     if (!renderer.cols) return;
-    const origin = canvas.getBoundingClientRect();
-    const toCanvas = (b) => ({ left: b.left - origin.left, top: b.top - origin.top, right: b.right - origin.left, bottom: b.bottom - origin.top });
+    const map = screenToCanvas();
+    const toCanvas = (b) => {
+      const [left, top] = map(b.left, b.top), [right, bottom] = map(b.right, b.bottom);
+      return { left, top, right, bottom };
+    };
     // Creatures steer around whole blocks, but only fade under the text itself: a block's box
     // spans the empty water beside its short lines too.
     pond.avoid = o.avoid ? mergeNearby(
@@ -665,17 +678,16 @@ export function mount(target, options = {}) {
   }
 
   function resize() {
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 1 || rect.height < 1) return;
-    renderer.resize(rect.width, rect.height, Math.min(window.devicePixelRatio || 1, 2));
-    pond.resize(rect.width, rect.height);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w < 1 || h < 1) return;
+    renderer.resize(w, h, Math.min(window.devicePixelRatio || 1, 2));
+    pond.resize(w, h);
     measure();
   }
 
   function toLocal(e) {
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left, y = e.clientY - rect.top;
-    return { x, y, inside: x >= 0 && y >= 0 && x <= rect.width && y <= rect.height };
+    const [x, y] = screenToCanvas()(e.clientX, e.clientY);
+    return { x, y, inside: x >= 0 && y >= 0 && x <= canvas.clientWidth && y <= canvas.clientHeight };
   }
 
   let lastTouchRipple = 0;
@@ -718,6 +730,8 @@ export function mount(target, options = {}) {
   const instance = {
     pond, renderer, canvas,
     feed: (x, y) => pond.feed(x, y),
+    /** Screen (client) coordinates → canvas pixels, correct under a CSS zoom of the canvas. */
+    toCanvas: (x, y) => screenToCanvas()(x, y),
     measure,
     /** Switch theme; with `at` ({ x, y } in canvas pixels) as a circular wipe from there. */
     setTheme(isLight, at) {
