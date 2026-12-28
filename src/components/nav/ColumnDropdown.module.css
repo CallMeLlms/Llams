@@ -26,9 +26,15 @@
   cursor: pointer;
 }
 
-/* truncate at column width */
+/* the cell clips; its text slides inside it */
 .cell {
   min-width: 0;
+  overflow: hidden;
+}
+
+/* truncate at column width */
+.text {
+  display: block;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

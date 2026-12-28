@@ -26,12 +26,12 @@ export default function SiteNav() {
       const m = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
       const hero = gsap.utils.toArray<HTMLElement>("[data-hero-content]");
       const t = gsap.timeline({ paused: true });
-      // hero fades out first, then the rows slide in left to right
+      // hero fades out first, then each cell's text slides in left to right, clipped by its cell
       if (hero.length) t.to(hero, { autoAlpha: 0, duration: 0.4 * m, ease: "power2.out" });
       t.set("[data-nav-panel]", { autoAlpha: 1 }).fromTo(
-        "[data-nav-row]",
-        { autoAlpha: 0, x: -48 },
-        { autoAlpha: 1, x: 0, duration: 0.8 * m, ease: "expoOut", stagger: 0.06 * m },
+        "[data-nav-text]",
+        { xPercent: -100 },
+        { xPercent: 0, duration: 1.2 * m, ease: "expoOut", stagger: 0.08 * m },
       );
       tl.current = t;
     },
