@@ -7,8 +7,7 @@
   line-height: 20px;
 }
 
-.head,
-.row {
+.grid {
   display: grid;
   grid-template-columns: var(--cols);
   column-gap: 16px;
@@ -26,7 +25,7 @@
   cursor: pointer;
 }
 
-/* the cell clips; its text slides inside it */
+/* the mask: text slides in from behind the cell's left edge */
 .cell {
   min-width: 0;
   overflow: hidden;

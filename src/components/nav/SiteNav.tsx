@@ -19,19 +19,19 @@ export default function SiteNav() {
     setOpen(false);
   }
 
-  // Part 1 of the experience reveal: gradient rises, hero fades out, rows stagger in.
+  // Part 1 of the experience reveal: hero fades out, cells mask-reveal up one by one.
   // Rebuilt per route because the hero only exists on the home page.
   useGSAP(
     () => {
       const m = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
       const hero = gsap.utils.toArray<HTMLElement>("[data-hero-content]");
       const t = gsap.timeline({ paused: true });
-      // hero fades out first, then each cell's text slides in left to right, clipped by its cell
-      if (hero.length) t.to(hero, { autoAlpha: 0, duration: 0.4 * m, ease: "power2.out" });
+      // hero fades out first, then each cell's text rises into view behind its own mask
+      if (hero.length) t.to(hero, { autoAlpha: 0, duration: 0.2 * m, ease: "power2.out" });
       t.set("[data-nav-panel]", { autoAlpha: 1 }).fromTo(
         "[data-nav-text]",
-        { xPercent: -100 },
-        { xPercent: 0, duration: 1.2 * m, ease: "expoOut", stagger: 0.08 * m },
+        { yPercent: 100 },
+        { yPercent: 0, duration: 0.25 * m, ease: "power2.out", stagger: 0.04 * m },
       );
       tl.current = t;
     },
