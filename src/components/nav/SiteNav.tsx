@@ -1,21 +1,47 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { navItems } from "@/lib/portfolio-data";
+import { gsap, useGSAP } from "@/lib/gsap";
 import ColumnDropdown from "./ColumnDropdown";
 
 export default function SiteNav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
+  const tl = useRef<gsap.core.Timeline>(null);
 
   // close the panel on route change
   if (pathname !== lastPath) {
     setLastPath(pathname);
     setOpen(false);
   }
+
+  // Part 1 of the experience reveal: gradient rises, hero fades out, rows stagger in.
+  // Rebuilt per route because the hero only exists on the home page.
+  useGSAP(
+    () => {
+      const m = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
+      const hero = gsap.utils.toArray<HTMLElement>("[data-hero-content]");
+      const t = gsap.timeline({ paused: true });
+      // hero fades out first, then the rows slide in left to right
+      if (hero.length) t.to(hero, { autoAlpha: 0, duration: 0.4 * m, ease: "power2.out" });
+      t.set("[data-nav-panel]", { autoAlpha: 1 }).fromTo(
+        "[data-nav-row]",
+        { autoAlpha: 0, x: -48 },
+        { autoAlpha: 1, x: 0, duration: 0.8 * m, ease: "expoOut", stagger: 0.06 * m },
+      );
+      tl.current = t;
+    },
+    { dependencies: [pathname], revertOnUpdate: true },
+  );
+
+  useEffect(() => {
+    if (open) tl.current?.play();
+    else tl.current?.reverse();
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;

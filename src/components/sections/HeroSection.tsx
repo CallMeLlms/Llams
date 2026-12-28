@@ -14,7 +14,7 @@ export default function HeroSection() {
       className="relative flex min-h-screen overflow-hidden px-4 py-8 sm:px-8"
     >
 
-      <div className="relative flex w-full justify-end flex-col">
+      <div data-hero-content className="relative flex w-full justify-end flex-col">
         
         
         <h1 data-pond-avoid className={styles.title}>Justine Llamera</h1>
