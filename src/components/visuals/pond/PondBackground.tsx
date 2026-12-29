@@ -69,12 +69,13 @@ export default function PondBackground() {
     };
   }, []);
 
+  // 2.7% past every edge: SiteNav zooms the pond to 0.95, and the canvas edge must never come on screen.
   return (
     <canvas
       ref={canvas}
       data-pond
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
+      className="pointer-events-none fixed -top-[2.7%] -left-[2.7%] -z-10 h-[105.4%] w-[105.4%]"
     />
   );
 }

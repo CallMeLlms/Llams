@@ -44,6 +44,7 @@ export default function SiteNav() {
       // proportions of the scroll distance, so reduced motion doesn't zero them.
       const more = gsap.utils.toArray<HTMLElement>("[data-more] [data-nav-text]");
       const x = gsap.timeline({ paused: true, defaults: { ease: "power2.out" } });
+      // PondBackground's canvas overscans to cover this zoom; change both together
       x.to("[data-pond]", { scale: 0.95, duration: 0.3 })
         .fromTo(
           "[data-nav-sheet]",

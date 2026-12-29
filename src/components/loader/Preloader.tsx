@@ -5,6 +5,7 @@ import { useLenis } from "lenis/react";
 import { gsap } from "@/lib/gsap";
 import { throwBall, wakeAny } from "@/components/visuals/pond/dog.js";
 import { preloader, preloading, whenLoaded, PRELOADED_KEY } from "@/lib/preloader";
+import { roll } from "@/lib/roll";
 import styles from "./Preloader.module.css";
 
 const MIN = 2.5; // seconds before the counter may reach 100
@@ -99,7 +100,7 @@ export default function Preloader() {
     // Odometer: each changed digit slides up out of its mask while the new one rises in.
     const setCounter = (v: number) => {
       const next = String(v).padStart(3, "0").split("").map(Number);
-      next.forEach((d, i) => d !== current[i] && roll(digits[i], d));
+      next.forEach((d, i) => d !== current[i] && roll(digits[i], String(d), { reduce }));
       current = next;
       const quarter = Math.floor(v / 25) * 25;
       if (quarter !== spoken) {
@@ -107,16 +108,6 @@ export default function Preloader() {
         status.current!.textContent = `Loading, ${quarter}%`;
       }
     };
-    const roll = (el: HTMLElement, d: number) => {
-      const old = el.lastElementChild;
-      const fresh = document.createElement("span");
-      fresh.textContent = String(d);
-      el.append(fresh);
-      if (reduce) return old?.remove();
-      gsap.fromTo(fresh, { yPercent: 100 }, { yPercent: 0, duration: 0.35, ease: "power2.out" });
-      if (old) gsap.to(old, { yPercent: -100, duration: 0.35, ease: "power2.out", overwrite: true, onComplete: () => old.remove() });
-    };
-
     const finish = () => {
       const r = digits[0].parentElement!.getBoundingClientRect();
       const x = r.left + r.width / 2, y = r.top + r.height / 2;
