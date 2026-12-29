@@ -1,10 +1,12 @@
-import type { PointerEvent } from "react";
+import type { CSSProperties, PointerEvent } from "react";
 import { gsap } from "@/lib/gsap";
 import { projects } from "@/lib/portfolio-data";
 import styles from "./ColumnDropdown.module.css";
 
 // Title | Experience (hidden on phones) | Year
 const cellClass = [styles.cell, `${styles.cell} ${styles.wide}`, `${styles.cell} ${styles.year}`];
+// rows shown before a scroll expands the list
+const COLLAPSED = 5;
 
 // Hover: the blue fill rises through the row and leaves out the top; CSS fades the text to white.
 // Mouse only, so a tap can't leave a row stuck blue.
@@ -21,9 +23,10 @@ function hover(e: PointerEvent<HTMLDivElement>, enter: boolean) {
 }
 
 // Each cell is a mask; its text slides inside it.
-function Row({ values, head }: { values: string[]; head?: boolean }) {
+function Row({ values, head, more }: { values: string[]; head?: boolean; more?: boolean }) {
   return (
     <div
+      data-more={more || undefined}
       className={`${styles.grid} ${head ? styles.head : styles.row}`}
       onPointerEnter={head ? undefined : (e) => hover(e, true)}
       onPointerLeave={head ? undefined : (e) => hover(e, false)}
@@ -48,11 +51,12 @@ export default function ColumnDropdown({ open }: { open: boolean }) {
       data-nav-panel
       data-pond-avoid
       inert={!open}
-      className={`${styles.panel} tracking-wider invisible fixed right-4 bottom-10 left-4 z-(--z-overlay) opacity-0 sm:right-8 sm:left-8`}
+      style={{ "--rows": Math.min(projects.length, COLLAPSED) } as CSSProperties}
+      className={`${styles.panel} tracking-wider invisible fixed right-4 left-4 z-(--z-overlay) opacity-0 sm:right-8 sm:left-8`}
     >
       <Row head values={["Title", "Experience", "Year"]} />
-      {projects.map(({ title, type, year }) => (
-        <Row key={title} values={[title, type, year]} />
+      {projects.map(({ title, type, year }, i) => (
+        <Row key={title} more={i >= COLLAPSED} values={[title, type, year]} />
       ))}
     </div>
   );

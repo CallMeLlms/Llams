@@ -114,6 +114,16 @@ export const aboutMock = [
   "Mock entry, to be replaced.",
 ];
 
+// Filler rows for testing a long Experience list; on with NEXT_PUBLIC_MOCK_PROJECTS=true in .env.
+const projectsMock: Project[] = Array.from({ length: 20 }, (_, i) => ({
+  title: `Mock Project ${i + 1}`,
+  status: "Mock",
+  type: ["Project", "Internship", "Capstone"][i % 3],
+  year: String(2025 - Math.floor(i / 4)),
+  description: "Mock entry, to be replaced.",
+}));
+if (process.env.NEXT_PUBLIC_MOCK_PROJECTS === "true") projects.push(...projectsMock);
+
 export const experienceMock = [
   { role: "Software Developer Intern", org: "Moodlearning", period: "Oct 2025 – Apr 2026" },
   { role: "Lead Mobile Developer", org: "MathSync capstone", period: "Oct 2025 – May 2026" },

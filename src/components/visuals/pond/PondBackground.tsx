@@ -72,6 +72,7 @@ export default function PondBackground() {
   return (
     <canvas
       ref={canvas}
+      data-pond
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 -z-10 h-full w-full"
     />

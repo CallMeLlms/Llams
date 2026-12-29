@@ -1,10 +1,29 @@
 .panel {
   --row-pad: 8px;
+  --line: 20px;
   --cols: minmax(0, 4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  --top: 7rem; /* expanded list starts below the nav */
+  --gap: 2.5rem; /* collapsed list's distance from the bottom */
+  --p: 1; /* 1 = collapsed at the bottom, 0 = expanded; SiteNav tweens it */
+  top: var(--top);
+  height: calc(100dvh - var(--top));
+  padding-bottom: var(--gap);
+  overflow: hidden;
+  /* collapsed: slide down until the header and the first --rows rows end --gap above the bottom */
+  translate: 0
+    calc(
+      var(--p) *
+        (100% - var(--gap) - var(--line) - var(--row-pad) - var(--rows) * (var(--line) + 2 * var(--row-pad)))
+    );
   font-family: var(--font-roboto);
   font-size: 14px;
   font-weight: 400;
-  line-height: 20px;
+  line-height: var(--line);
+}
+
+/* rows past the collapsed ones wait for the takeover */
+.panel [data-more] {
+  visibility: hidden;
 }
 
 .grid {

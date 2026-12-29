@@ -117,5 +117,7 @@ html:not([data-preloaded]):not([data-alive]) [data-page] {
   }
   html {
     @apply font-sans;
+    /* hidden so the Experience panel's scroll room doesn't shift the layout when it appears */
+    scrollbar-width: none;
   }
 }
