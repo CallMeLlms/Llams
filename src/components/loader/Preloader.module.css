@@ -1,0 +1,49 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  color: rgb(216 221 249);
+  pointer-events: none;
+}
+
+/* repeat visit this session (set before first paint), or the preloader is done */
+:global(html[data-preloaded]) .overlay {
+  display: none;
+}
+
+/* Never trap anyone: if the preloader script never starts, get out of the way after 6s. */
+:global(html:not([data-preloaded]):not([data-alive])) .overlay {
+  animation: gone 0s 6s forwards;
+}
+
+@keyframes gone {
+  to {
+    visibility: hidden;
+  }
+}
+
+.center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.counter {
+  display: flex;
+  font-size: clamp(5rem, 14vw, 11rem);
+  line-height: 1;
+}
+
+/* each digit is a mask its numbers roll through */
+.digit {
+  position: relative;
+  width: 1ch;
+  height: 1em;
+  overflow: hidden;
+}
+
+.digit > span {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+}

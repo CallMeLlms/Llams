@@ -1,0 +1,21 @@
+.title {
+  font-size: var(--fs-3xl);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--ls-tight);
+  color: var(--foreground);
+}
+
+
+
+
+
+.grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr, auto;
+  grid-template-rows: auto, 1fr, auto;
+  grid-template-areas:
+    "intro  meta"
+    ".      ."
+    "title  date";
+}

@@ -1,0 +1,134 @@
+.panel {
+  --row-pad: 8px;
+  --line: 20px;
+  --cols: minmax(0, 4fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  --top: 7rem; /* expanded list starts below the nav */
+  --gap: 2.5rem; /* collapsed list's distance from the bottom */
+  --p: 1; /* 1 = collapsed at the bottom, 0 = expanded; SiteNav tweens it */
+  top: var(--top);
+  height: calc(100dvh - var(--top));
+  padding-bottom: var(--gap);
+  overflow: hidden;
+  /* collapsed: slide down until the header and the first --rows rows end --gap above the bottom */
+  translate: 0
+    calc(
+      var(--p) *
+        (100% - var(--gap) - var(--line) - var(--row-pad) - var(--rows) * (var(--line) + 2 * var(--row-pad)))
+    );
+  font-family: var(--font-roboto);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: var(--line);
+}
+
+/* rows past the collapsed ones wait for the takeover */
+.panel [data-more] {
+  visibility: hidden;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: 16px;
+  width: 100%;
+}
+
+.head {
+  padding-bottom: var(--row-pad);
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.row {
+  position: relative;
+  overflow: hidden; /* clips the hover fill */
+  isolation: isolate; /* keeps the fill's z-index: -1 inside the row */
+  /* no cursor rule: linked rows get the pointer as links, rows without a link keep the arrow */
+  padding: var(--row-pad) 0;
+  transition: color 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94); /* power2.out */
+}
+
+.row[data-hover] {
+  color: oklch(0.9761 0 0);
+}
+
+/* hover fill: parked just below the row; GSAP slides it up through it */
+.fill {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  background: #0033ff;
+}
+
+/* the mask: text slides in from behind the cell's left edge */
+.cell {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* truncate at column width */
+.text {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.year {
+  text-align: right;
+}
+
+/* hover gallery card: trails the mouse and shows the hovered project's slide */
+.gallery {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* a screenshot's 16:10 shape, so the image fills it with no frame */
+  width: 320px;
+  height: 200px;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden; /* until GSAP sets it up, so it can't flash before hydration */
+}
+
+/* slides stack at full card height; GSAP moves the strip -100% per row */
+.strip {
+  height: 100%;
+}
+
+.slide {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: oklch(0.2 0 0);
+}
+
+.shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* stands in until a project has a screenshot */
+.slideTitle {
+  padding: 0 24px;
+  color: oklch(0.9761 0 0);
+  font-family: var(--font-pixelta);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    --cols: minmax(0, 1fr) auto;
+  }
+
+  .wide {
+    display: none;
+  }
+}

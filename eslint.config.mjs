@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored third-party code (ascii-pond, MIT).
+    "src/components/visuals/pond/*.js",
   ]),
 ]);
 
