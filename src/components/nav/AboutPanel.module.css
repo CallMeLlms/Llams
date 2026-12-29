@@ -1,0 +1,98 @@
+/* site blue, half the screen on desktop and all of it on phones; hidden until GSAP slides it in */
+.panel {
+  --blue: #0033ff;
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 100vw;
+  height: 100dvh;
+  background: var(--blue);
+  color: oklch(0.9761 0 0);
+  visibility: hidden;
+}
+
+@media (min-width: 768px) {
+  .panel {
+    width: 50vw;
+  }
+}
+
+/* hangs off the panel's left edge, 1px overlapped so no seam shows */
+.curve {
+  position: absolute;
+  top: 0;
+  left: -99px;
+  width: 100px;
+  height: 100%;
+  fill: var(--blue);
+}
+
+/* top: label, intro and facts; bottom: the links */
+.body {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  /* scrolls only on very short screens; sideways it clips the rows sliding in from 80px out */
+  overflow: hidden auto;
+  scrollbar-width: none;
+  padding: 7rem 1rem 2.5rem;
+}
+
+@media (min-width: 640px) {
+  .body {
+    padding-inline: 2rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .body {
+    padding: 7rem 4rem 2.5rem;
+  }
+}
+
+/* the UI voice: Roboto 14px, as in the Experience panel */
+.label,
+.facts {
+  font-family: var(--font-roboto);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.05em;
+}
+
+.label {
+  margin-bottom: var(--space-md);
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.intro {
+  max-width: 18ch;
+  margin-bottom: var(--space-xl);
+  font-size: var(--fs-2xl);
+  line-height: 1.15;
+  letter-spacing: var(--ls-tight);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  padding: 8px 0;
+}
+
+.fact dt {
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.links {
+  display: flex;
+  gap: var(--space-xl);
+  font-size: var(--fs-xl);
+}
+
+.links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

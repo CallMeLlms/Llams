@@ -109,8 +109,19 @@ export const projects: Project[] = [
 
 export const navItems: NavigationItem[] = [
   // { label: "Home", href: "/" },
+  // a panel, not a route: SiteNav renders it as a toggle
+  { label: "About", href: "#about" },
   { label: "Experience", href: "/experience" },
 ];
+
+export const about = {
+  intro: "Full stack developer based in the Philippines, building for the web and mobile.",
+  facts: [
+    ["Based in", "Philippines"],
+    ["Focus", "Web and mobile"],
+    ["Stack", "Laravel, React, React Native, Node.js"],
+  ],
+};
 
 // Mock content, to be replaced.
 export const experienceMock = [

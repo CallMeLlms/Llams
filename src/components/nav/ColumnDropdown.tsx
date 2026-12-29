@@ -14,7 +14,7 @@ const motion = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matc
 // Hover: the blue fill rises through the row and leaves out the top; CSS fades the text to white.
 // The gallery card grows in on a row and shrinks away off the list; between rows only its strip slides.
 // Mouse only, so a tap can't leave a row stuck blue.
-function hover(e: PointerEvent<HTMLDivElement>, enter: boolean, index: number) {
+function hover(e: PointerEvent<HTMLElement>, enter: boolean, index: number) {
   if (e.pointerType !== "mouse") return;
   const row = e.currentTarget;
   row.toggleAttribute("data-hover", enter);
@@ -35,14 +35,18 @@ function hover(e: PointerEvent<HTMLDivElement>, enter: boolean, index: number) {
   if (enter) gsap.to("[data-gallery-strip]", { yPercent: -100 * index, duration: 0.5 * m, ease: "power4.inOut", overwrite: true });
 }
 
-// Each cell is a mask; its text slides inside it.
-function Row({ values, head, more, index = 0 }: { values: string[]; head?: boolean; more?: boolean; index?: number }) {
+type RowProps = { values: string[]; head?: boolean; more?: boolean; index?: number; href?: string };
+
+// Each cell is a mask; its text slides inside it. A project with an href is a link to it.
+function Row({ values, head, more, index = 0, href }: RowProps) {
+  const Tag = href ? "a" : "div";
   return (
-    <div
+    <Tag
+      {...(href ? { href, target: "_blank", rel: "noopener noreferrer" } : {})}
       data-more={more || undefined}
       className={`${styles.grid} ${head ? styles.head : styles.row}`}
-      onPointerEnter={head ? undefined : (e) => hover(e, true, index)}
-      onPointerLeave={head ? undefined : (e) => hover(e, false, index)}
+      onPointerEnter={head ? undefined : (e: PointerEvent<HTMLElement>) => hover(e, true, index)}
+      onPointerLeave={head ? undefined : (e: PointerEvent<HTMLElement>) => hover(e, false, index)}
     >
       {values.map((v, i) => (
         <span key={i} className={cellClass[i]}>
@@ -52,7 +56,7 @@ function Row({ values, head, more, index = 0 }: { values: string[]; head?: boole
         </span>
       ))}
       {!head && <span className={styles.fill} />}
-    </div>
+    </Tag>
   );
 }
 
@@ -108,8 +112,8 @@ export default function ColumnDropdown({ open }: { open: boolean }) {
         className={`${styles.panel} tracking-wider invisible fixed right-4 left-4 z-(--z-overlay) opacity-0 sm:right-8 sm:left-8`}
       >
         <Row head values={["Title", "Experience", "Year"]} />
-        {projects.map(({ title, type, year }, i) => (
-          <Row key={title} index={i} more={i >= COLLAPSED} values={[title, type, year]} />
+        {projects.map(({ title, type, year, href }, i) => (
+          <Row key={title} index={i} href={href} more={i >= COLLAPSED} values={[title, type, year]} />
         ))}
       </div>
       {/* hover gallery: one slide per project, stacked in a strip */}

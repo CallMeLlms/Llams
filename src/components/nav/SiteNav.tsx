@@ -6,21 +6,24 @@ import Link from "next/link";
 import { useLenis } from "lenis/react";
 import { navItems } from "@/lib/portfolio-data";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import AboutPanel from "./AboutPanel";
 import ColumnDropdown from "./ColumnDropdown";
 
 export default function SiteNav() {
   const pathname = usePathname();
   const lenis = useLenis();
   const [open, setOpen] = useState(false);
+  const [about, setAbout] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
   const tl = useRef<gsap.core.Timeline>(null);
   const takeover = useRef<gsap.core.Timeline>(null);
   const scrollStart = useRef(0);
 
-  // close the panel on route change
+  // close the panels on route change
   if (pathname !== lastPath) {
     setLastPath(pathname);
     setOpen(false);
+    setAbout(false);
   }
 
   // Part 1 of the experience reveal: hero fades out, cells mask-reveal up one by one.
@@ -34,7 +37,7 @@ export default function SiteNav() {
       if (hero.length) t.to(hero, { autoAlpha: 0, duration: 0.2 * m, ease: "power2.out" });
       // meanwhile the button's ink blob swells in and pushes its label right
       t.fromTo(
-        "[data-nav-blob]",
+        '[data-nav-blob="experience"]',
         { width: 0, marginRight: 0, scale: 0 },
         { width: 10, marginRight: 8, scale: 1, duration: 0.45 * m, ease: "back.out(2.5)" },
         0,
@@ -139,12 +142,35 @@ export default function SiteNav() {
     }
   }, [lenis]);
 
+  // one panel at a time: opening either closes the other
+  const toggleExperience = () => {
+    if (open) return close();
+    setAbout(false);
+    setOpen(true);
+  };
+  const toggleAbout = () => {
+    if (open) close();
+    setAbout((a) => !a);
+  };
+
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    if (!open && !about) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (about) setAbout(false);
+      else close();
+    };
+    // a press anywhere outside the About panel closes it (its own button toggles it instead)
+    const onDown = (e: PointerEvent) => {
+      if (about && !(e.target as Element).closest("#about-panel, [aria-controls='about-panel']")) setAbout(false);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, close]);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, [open, about, close]);
 
   return (
     <>
@@ -154,26 +180,31 @@ export default function SiteNav() {
         aria-hidden="true"
         className="fixed inset-0 z-(--z-overlay) bg-background [clip-path:inset(100%_0_0_0)]"
       />
+      {/* above both panels; clicks outside its links pass through, and over the blue About
+          panel (full width on phones) it turns white */}
       <nav
         aria-label="Primary"
-        className="fixed top-4 right-4 left-4 z-(--z-overlay) sm:top-8 sm:right-8 sm:left-8"
+        className={`pointer-events-none fixed top-4 right-4 left-4 z-[calc(var(--z-overlay)+1)] sm:top-8 sm:right-8 sm:left-8 ${about ? "max-md:text-white" : ""}`}
       >
         <ul className="flex flex-col font-body tracking-wide text-sm gap-2">
           {navItems.map(({ label, href }) => {
-            if (label === "Experience") {
+            // the two panel toggles: About slides in from the right, Experience rises from the bottom
+            if (label === "About" || label === "Experience") {
+              const isAbout = label === "About";
+              const active = isAbout ? about : open;
               return (
                 <li key={href}>
                   <button
                     type="button"
-                    aria-expanded={open}
-                    aria-controls="experience-panel"
-                    onClick={() => (open ? close() : setOpen(true))}
-                    className={`cursor-pointer ${open ? "" : "opacity-60"}`}
+                    aria-expanded={active}
+                    aria-controls={isAbout ? "about-panel" : "experience-panel"}
+                    onClick={isAbout ? toggleAbout : toggleExperience}
+                    className={`pointer-events-auto cursor-pointer ${active ? "" : "opacity-60"}`}
                   >
                     <span
-                      data-nav-blob
+                      data-nav-blob={isAbout ? "about" : "experience"}
                       aria-hidden="true"
-                      className="inline-block h-2.5 w-0 bg-foreground align-middle animate-nav-blob motion-reduce:animate-none"
+                      className="inline-block h-2.5 w-0 bg-current align-middle animate-nav-blob motion-reduce:animate-none"
                     />
                     {label}
                   </button>
@@ -186,7 +217,7 @@ export default function SiteNav() {
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={active ? "" : "opacity-60"}
+                  className={`pointer-events-auto ${active ? "" : "opacity-60"}`}
                 >
                   {label}
                 </Link>
@@ -196,6 +227,7 @@ export default function SiteNav() {
         </ul>
       </nav>
       <ColumnDropdown open={open} />
+      <AboutPanel open={about} />
     </>
   );
 }

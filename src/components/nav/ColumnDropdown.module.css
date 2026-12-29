@@ -43,8 +43,8 @@
   position: relative;
   overflow: hidden; /* clips the hover fill */
   isolation: isolate; /* keeps the fill's z-index: -1 inside the row */
+  /* no cursor rule: linked rows get the pointer as links, rows without a link keep the arrow */
   padding: var(--row-pad) 0;
-  cursor: pointer;
   transition: color 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94); /* power2.out */
 }
 
