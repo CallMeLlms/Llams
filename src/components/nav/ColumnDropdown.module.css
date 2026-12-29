@@ -81,6 +81,48 @@
   text-align: right;
 }
 
+/* hover gallery card: trails the mouse and shows the hovered project's slide */
+.gallery {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* a screenshot's 16:10 shape, so the image fills it with no frame */
+  width: 320px;
+  height: 200px;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden; /* until GSAP sets it up, so it can't flash before hydration */
+}
+
+/* slides stack at full card height; GSAP moves the strip -100% per row */
+.strip {
+  height: 100%;
+}
+
+.slide {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: oklch(0.2 0 0);
+}
+
+.shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* stands in until a project has a screenshot */
+.slideTitle {
+  padding: 0 24px;
+  color: oklch(0.9761 0 0);
+  font-family: var(--font-pixelta);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
 @media (max-width: 760px) {
   .panel {
     --cols: minmax(0, 1fr) auto;

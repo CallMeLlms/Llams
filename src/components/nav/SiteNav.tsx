@@ -32,6 +32,13 @@ export default function SiteNav() {
       const t = gsap.timeline({ paused: true });
       // hero fades out first, then each cell's text rises into view behind its own mask
       if (hero.length) t.to(hero, { autoAlpha: 0, duration: 0.2 * m, ease: "power2.out" });
+      // meanwhile the button's ink blob swells in and pushes its label right
+      t.fromTo(
+        "[data-nav-blob]",
+        { width: 0, marginRight: 0, scale: 0 },
+        { width: 10, marginRight: 8, scale: 1, duration: 0.45 * m, ease: "back.out(2.5)" },
+        0,
+      );
       t.set("[data-nav-panel]", { autoAlpha: 1 }).fromTo(
         "[data-nav-panel] > :not([data-more]) [data-nav-text]",
         { yPercent: 100 },
@@ -163,6 +170,11 @@ export default function SiteNav() {
                     onClick={() => (open ? close() : setOpen(true))}
                     className={`cursor-pointer ${open ? "" : "opacity-60"}`}
                   >
+                    <span
+                      data-nav-blob
+                      aria-hidden="true"
+                      className="inline-block h-2.5 w-0 bg-foreground align-middle animate-nav-blob motion-reduce:animate-none"
+                    />
                     {label}
                   </button>
                 </li>

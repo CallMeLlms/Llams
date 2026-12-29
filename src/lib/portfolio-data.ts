@@ -1,3 +1,6 @@
+import type { StaticImageData } from "next/image";
+import bloggemi from "@/assets/projects/bloggemi.jpg";
+
 export type ProjectStatus = string;
 
 // export type ProjectScreenshot = {
@@ -15,6 +18,8 @@ export type Project = {
   description: string;
   // screenshots: ProjectScreenshot[];
   href?: string;
+  // shown in the Experience hover gallery; without one the slide shows the title
+  image?: StaticImageData;
 };
 
 export type NavigationItem = {
@@ -81,6 +86,7 @@ export const projects: Project[] = [
     year: "2025",
     description: "Small fun project meant to generally learn about react, gemini and supabase funamentals stuff. Currenly un-maintained back when everything was made with love <3",
     href: 'https://bloggemi.vercel.app/',
+    image: bloggemi,
   },
   {
     title: "Weather API",
@@ -103,27 +109,10 @@ export const projects: Project[] = [
 
 export const navItems: NavigationItem[] = [
   // { label: "Home", href: "/" },
-  // { label: "About", href: "/about" },
   { label: "Experience", href: "/experience" },
 ];
 
 // Mock content, to be replaced.
-export const aboutMock = [
-  "Full Stack Developer based in the Philippines.",
-  "Web and mobile: Laravel, React, React Native, Node.js.",
-  "Mock entry, to be replaced.",
-];
-
-// Filler rows for testing a long Experience list; on with NEXT_PUBLIC_MOCK_PROJECTS=true in .env.
-const projectsMock: Project[] = Array.from({ length: 20 }, (_, i) => ({
-  title: `Mock Project ${i + 1}`,
-  status: "Mock",
-  type: ["Project", "Internship", "Capstone"][i % 3],
-  year: String(2025 - Math.floor(i / 4)),
-  description: "Mock entry, to be replaced.",
-}));
-if (process.env.NEXT_PUBLIC_MOCK_PROJECTS === "true") projects.push(...projectsMock);
-
 export const experienceMock = [
   { role: "Software Developer Intern", org: "Moodlearning", period: "Oct 2025 – Apr 2026" },
   { role: "Lead Mobile Developer", org: "MathSync capstone", period: "Oct 2025 – May 2026" },
