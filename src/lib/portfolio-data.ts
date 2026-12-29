@@ -102,7 +102,7 @@ export const projects: Project[] = [
 ];
 
 export const navItems: NavigationItem[] = [
-  { label: "Home", href: "/" },
+  // { label: "Home", href: "/" },
   // { label: "About", href: "/about" },
   { label: "Experience", href: "/experience" },
 ];

@@ -56,7 +56,7 @@ export default function SiteNav() {
         aria-label="Primary"
         className="fixed top-4 right-4 left-4 z-(--z-overlay) sm:top-8 sm:right-8 sm:left-8"
       >
-        <ul className="flex flex-col font-body font-extrabold text-sm gap-2">
+        <ul className="flex flex-col font-body tracking-wide text-sm gap-2">
           {navItems.map(({ label, href }) => {
             if (label === "Experience") {
               return (
