@@ -106,7 +106,6 @@ export default function ColumnDropdown({ open }: { open: boolean }) {
       <div
         id="experience-panel"
         data-nav-panel
-        data-pond-avoid
         inert={!open}
         style={{ "--rows": Math.min(projects.length, COLLAPSED) } as CSSProperties}
         className={`${styles.panel} tracking-wider invisible fixed right-4 left-4 z-(--z-overlay) opacity-0 sm:right-8 sm:left-8`}

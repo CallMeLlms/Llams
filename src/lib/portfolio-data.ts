@@ -47,6 +47,14 @@ export const navigationItems: NavigationItem[] = [
 
 export const projects: Project[] = [
   {
+    title: "Flowerstore",
+    status: "Junior Development",
+    type: "Junior Developer",
+    year: "2026-2027",
+    description: "Worked on flowerstore and potico mobile application, implementing various features such as OTA (Over the Air Updates), with quick and secured deployment process using fingerprint hashing stored in AWS, cloudflare workers and serverless database, and github CI workflow",
+    href: "https://flowerstore.ph/",
+  },
+  {
     title: "MathSync",
     status: "Development",
     type: "Capstone",
@@ -115,11 +123,11 @@ export const navItems: NavigationItem[] = [
 ];
 
 export const about = {
-  intro: "Full stack developer based in the Philippines, building for the web and mobile.",
+  intro: "Full stack developer based in the Philippines, harnessing AI agents, building for mobile and web",
   facts: [
     ["Based in", "Philippines"],
-    ["Focus", "Web and mobile"],
-    ["Stack", "Laravel, React, React Native, Node.js"],
+    // ["Focus", "Web and mobile"],
+    ["Equipment", "Laravel, React, React Native, Node.js, Typescript, Claude, Codex, Gemini, Opencode, Git, Express, Python, PgSQL, MySQL, Docker, Postman, MongoDB, Prisma, Drizzle, FastApi, Bootstrap"],
   ],
 };
 
